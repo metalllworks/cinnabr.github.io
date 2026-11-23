@@ -195,3 +195,9 @@ body:has(.ea-bar:not([hidden])) .cb-notice { bottom: 104px; }
 @keyframes eaPop { from { opacity: 0; transform: translateY(12px) scale(.96); } }
 .hub-main { position: relative; }
 @media (max-width: 700px) { .ea-video { right: 10px; left: 10px; width: auto; bottom: 84px; } .ea-face { width: 88px; height: 88px; } }
+@media (max-width: 560px) {
+  .ea-row { grid-template-columns: minmax(0, 1fr) 34px 34px; gap: 6px; padding: 7px 4px; }
+  .ea-row > :nth-child(1), .ea-row > :nth-child(3), .ea-row > :nth-child(4), .ea-row > :nth-child(6) { display: none; }
+  .ea-tt b, .ea-tt a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ea-head { flex-direction: column; align-items: flex-start; } .ea-hello { font-size: 28px; }
+}
