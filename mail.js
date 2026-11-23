@@ -101,7 +101,7 @@ const mine = tids => box.filter(b => tids.includes(b.thread_id));
 async function setFlag(tids, patch) { for (const b of mine(tids)) await q(sb.from("ml_boxes").update(patch).eq("message_id", b.message_id).eq("user_id", CB_USER.id)); }
 async function move(tids, folder) {
   for (const b of mine(tids)) {
-    const f = b.folder === "sent" && folder !== "trash" && folder !== "archive" ? "sent" : folder;   // your copy of something you sent stays "sent" unless archived or deleted
+    const f = b.folder === "sent" && folder !== "trash" && folder !== "archive" ? "sent" : folder;   // the sender's copy stays "sent" unless archived or deleted
     if (f !== b.folder) await q(sb.from("ml_boxes").update({ folder: f, snoozed_until: null }).eq("message_id", b.message_id).eq("user_id", CB_USER.id));
   }
   cbToast(folder === "trash" ? "Moved to Trash" : folder === "archive" ? "Archived" : folder === "spam" ? "Marked as spam" : "Moved to Inbox");
@@ -183,7 +183,7 @@ async function drafts(pane) {
   pane.append(l);
 }
 
-/* People you can address: your contacts plus everyone you've had mail from or sent to */
+/* Addressable people: contacts plus everyone in past mail */
 async function known() {
   const c = await q(sb.from("ct_contacts").select("name,username").not("username", "is", null)).catch(() => []);
   const ids = Object.keys(HUB_PEOPLE);
@@ -214,7 +214,7 @@ async function compose(d = {}) {
   const box_ = cbEl("div", { class: "ml-composer" }, ccRow, cc, bcc, subject, body, attRow, attach, dl, cbEl("p", { class: "muted small", text: "Mail only goes to Cinnabar usernames on this server." }));
   let draftId = d.id || null, saving;
   const snapshot = () => ({ to_list: to.value, cc_list: cc.value, bcc_list: bcc.value, subject: subject.value, body: body.value, attachments: atts, reply_to: d.reply_to || null, updated_at: new Date().toISOString() });
-  const saveDraft = async () => {   // saved as you type, so nothing is lost to a closed tab or a power cut
+  const saveDraft = async () => {   // saved while typing, so nothing is lost to a closed tab or a power cut
     const s = snapshot(); if (!s.to_list && !s.subject && !s.body.replace(sig, "").trim()) return;
     try { if (draftId) await q(sb.from("ml_drafts").update(s).eq("id", draftId)); else draftId = (await q(sb.from("ml_drafts").insert(s).select("id").single())).id; } catch { }
   };

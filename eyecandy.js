@@ -142,6 +142,6 @@ async function upload() { const m = await mcUploadDialog("video"); if (m) locati
   UI = await hubBoot("EyeCandy");
   UI.search = cbEl("input", { class: "field ec-search", type: "search", placeholder: "Search EyeCandy", onkeydown: e => { if (e.key === "Enter" && e.target.value.trim()) location.hash = "q=" + encodeURIComponent(e.target.value.trim()); } });
   UI.actions.append(UI.search, cbEl("button", { class: "btn primary", html: cbIcon("upload") + "<span>Upload</span>", onclick: upload }));
-  addEventListener("hashchange", () => { document.title = "EyeCandy — Cinnabar"; UI.view.parentElement?.scrollTo?.(0, 0); render(); });
+  addEventListener("hashchange", () => { document.title = "EyeCandy"; UI.view.parentElement?.scrollTo?.(0, 0); render(); });
   render();
 })();

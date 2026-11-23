@@ -16,7 +16,9 @@ Object.assign(CB_I, {
   note: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4", contact: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6",
   send: "M4 12l16-8-6 16-3-7z", left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6", people: CB_I.shared, grade: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3",
 });
-const HUB_APPS = [["index.html", "drive", "Drive"], ["mail.html", "mail", "Mail"], ["chat.html", "chat", "Chat"], ["meet.html", "video", "Meet"], ["classroom.html", "school", "Classroom"], ["forums.html", "forum", "Forums"], ["calendar.html", "calendar", "Calendar"], ["forms.html", "form", "Forms"], ["games.html", "game", "Games"], ["keep.html", "note", "Keep"], ["tasks.html", "task", "Tasks"], ["contacts.html", "contact", "Contacts"], ["eyecandy.html", "eye", "EyeCandy"], ["earcandy.html", "music", "EarCandy"], ["metallitor.html", "code", "Metallitor"]];
+const HUB_APPS = [["index.html", "drive", "Drive"], ["mail.html", "mail", "Mail"], ["chat.html", "chat", "Chat"], ["meet.html", "video", "Meet"], ["classroom.html", "school", "Classroom"], ["forums.html", "forum", "Forums"], ["calendar.html", "calendar", "Calendar"], ["forms.html", "form", "Forms"], ["games.html", "game", "Games"], ["keep.html", "note", "Keep"], ["tasks.html", "task", "Tasks"], ["contacts.html", "contact", "Contacts"], ["earcandy.html", "music", "Music"]];
+/* EyeCandy and EarCandy are their own apps too: opened with ?app (EyeCandy always) they get no Cinnabar sidebar. */
+const hubSolo = app => app === "EyeCandy" || new URLSearchParams(location.search).has("app");
 const HUB_OFFICE = [["docs.html", "doc", "Docs"], ["sheets.html", "sheet", "Sheets"], ["slides.html", "slides", "Slides"]];
 let HUB_PEOPLE = {};
 /* a link back into Cinnabar (same scheme and host, also for quicksilver://cinnabar), or null */
@@ -53,8 +55,9 @@ async function hubRail(app) {
 async function hubBoot(app) {
   cbWave();
   await cbRequireAuth(app);
-  document.title = app + " — Cinnabar";
-  const side = await hubSide(app);
+  const solo = hubSolo(app);
+  document.title = solo ? app : app + " — Cinnabar";
+  const side = solo ? null : await hubSide(app === "EarCandy" ? "Music" : app);
   const title = cbEl("h1");
   const me = cbEl("button", { class: "avatar me", title: cbUname(CB_USER.email), text: cbName()[0], style: { background: cbColorFor(CB_USER.email) } });
   cbAccountMenu(me);
@@ -62,6 +65,7 @@ async function hubBoot(app) {
   const bar = cbEl("header", { class: "hub-bar" }, title, cbEl("div", { class: "grow" }), actions, me);
   const main = cbEl("main", { class: "hub-main" }, bar);
   const view = cbEl("div", { class: "anim" }); main.append(view);
+  if (solo) { document.body.classList.add("solo"); title.before(cbEl("span", { class: "solo-mark", text: app })); document.body.append(cbEl("div", { class: "hub solo" }, main)); return { main, view, title, actions }; }
   document.body.append(cbEl("div", { class: "hub" }, side, main)); cbFit(side);
   hubLive(); hubAlerts(); setTimeout(cbTour, 900);
   return { main, view, title, actions };

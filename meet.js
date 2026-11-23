@@ -5,7 +5,7 @@ let UI;
 const q = async p => { const { data, error } = await p; if (error) throw new Error(error.message); return data; };
 const codeOf = () => new URLSearchParams(location.hash.slice(1)).get("c") || "";
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
-// STUN finds your public address; with strict school/office firewalls a TURN relay may also be needed (CB_CONFIG.iceServers)
+// STUN finds the public address; with strict school/office firewalls a TURN relay may also be needed (CB_CONFIG.iceServers)
 const ICE = CB_CONFIG.iceServers || [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
 function newCode() { const r = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => "abcdefghijklmnopqrstuvwxyz"[b % 26]).join(""); return `${r(3)}-${r(4)}-${r(3)}`; }
 const tidy = s => s.trim().toLowerCase().replace(/^.*#c=/, "").replace(/[^a-z]/g, "").replace(/^(...)(....)(...)$/, "$1-$2-$3");
@@ -50,7 +50,7 @@ async function getMedia() {
   for (const c of [{ audio: true, video: { width: 1280, height: 720 } }, { audio: true }, { video: true }]) {
     try { return await navigator.mediaDevices.getUserMedia(c); } catch { }
   }
-  return new MediaStream();   // no camera or microphone, or permission refused: you can still watch and chat
+  return new MediaStream();   // no camera or microphone, or permission refused: watching and chat still work
 }
 async function prejoin(code) {
   const room = await q(sb.from("mt_rooms").select("*").eq("code", code).maybeSingle()).catch(hubErr);
@@ -82,7 +82,7 @@ function setMic(on) { if (on && !local.getAudioTracks().length) return cbToast("
 function setCam(on) { if (on && !local.getVideoTracks().length) return cbToast("No camera"); me.cam = on; local.getVideoTracks().forEach(t => t.enabled = on); }
 
 /* ── the meeting ── */
-let R = null;   // the room you're in
+let R = null;   // the current room
 async function join(room) {
   const peer = crypto.randomUUID();
   try { await q(sb.from("mt_participants").insert({ code: room.code, peer, mic: me.mic, cam: me.cam })); }
@@ -110,7 +110,7 @@ function tile(peer, uid, self) {
     cbEl("div", { class: "mt-off" }, hubAvatar(uid, 72)),
     cbEl("div", { class: "mt-name" }, cbEl("span", { class: "mt-hand", text: "✋", hidden: true }), cbEl("span", { text: self ? "You" : hubWho(uid) }), cbEl("span", { class: "mt-muted", hidden: true, html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM4 4l16 16"/></svg>' })),
     cbEl("i", { class: "mt-state" + (self ? " connected" : ""), title: self ? "" : "Connecting…" }));
-  t.querySelector("video").muted = !!self;   // never play your own microphone back to yourself
+  t.querySelector("video").muted = !!self;   // the local microphone is never played back
   return t;
 }
 function drawBar() {
@@ -185,7 +185,7 @@ function connect(p) {
   };
   return c;
 }
-function attachLocal(pc) {   // send your microphone and camera (or screen) on every connection
+function attachLocal(pc) {   // send the local microphone and camera (or screen) on every connection
   const vt = R.screen?.getVideoTracks()[0] || local.getVideoTracks()[0] || null, at = local.getAudioTracks()[0] || null;
   for (const t of pc.getTransceivers()) {
     const kind = t.receiver.track.kind;
@@ -214,7 +214,7 @@ async function poll() {
 async function handle(s) {
   let c = R.pcs.get(s.from_peer);
   if (s.kind === "bye") return drop(s.from_peer);
-  if (!c) {   // they called before we noticed them in the list
+  if (!c) {   // the call arrived before the peer appeared in the list
     const p = { peer: s.from_peer, user_id: s.from_user };
     await hubPeople([s.from_user]); c = connect(p);
   }

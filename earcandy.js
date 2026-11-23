@@ -1,4 +1,4 @@
-/* EarCandy: music on Cinnabar. Browse, search, liked songs, playlists, artists, and a player that keeps going while you browse (media.js, db/media.sql). */
+/* EarCandy: music on Cinnabar. Browse, search, liked songs, playlists, artists, and a player that keeps going while browsing (media.js, db/media.sql). */
 "use strict";
 let UI, STATS = {};
 const COLS = "id,owner,kind,title,body,file,cover,duration,artist,album,genre,visibility,views,created_at";

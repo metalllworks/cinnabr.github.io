@@ -1,4 +1,4 @@
-/* Cinnabar Contacts: your own address book, by username (db/suite.sql ct_contacts). No email addresses are stored. */
+/* Cinnabar Contacts: a personal address book, by username (db/suite.sql ct_contacts). No email addresses are stored. */
 "use strict";
 let UI, people = [];
 const q = async p => { const { data, error } = await p; if (error) throw new Error(error.message); return data; };

@@ -510,7 +510,7 @@ async function tabGrades(c, body) {
       const ci = col(/student ?(id|number|#)|^id$|other id/), ce = col(/e-?mail/), cn = col(/^(student|name|student name)$/), cl = col(/last/), cf = col(/first/);
       const byId = new Map(mem.filter(sid).map(m => [sid(m).toLowerCase(), m])), byMail = new Map(mem.map(m => [cbUname(HUB_PEOPLE[m.user_id]?.email).toLowerCase(), m])), byName = new Map(mem.map(m => [name(m).toLowerCase(), m]));
       const who = r => (ci >= 0 && byId.get(r[ci]?.trim().toLowerCase())) || (ce >= 0 && byMail.get(r[ce]?.trim().toLowerCase())) || (cn >= 0 && byName.get(r[cn]?.trim().toLowerCase())) || (cl >= 0 && cf >= 0 && byName.get(`${r[cf]} ${r[cl]}`.trim().toLowerCase())) || null;
-      // a column per assignment (matched by title), or one "Score" column for an assignment you pick
+      // a column per assignment (matched by title), or one "Score" column for a chosen assignment
       let cols = work.map(w => [w, head.indexOf((w.title || "").trim().toLowerCase())]).filter(([, i]) => i >= 0);
       const cs = col(/^score$|^grade$|points earned/);
       if (!cols.length && cs >= 0) { const f = await hubForm("Import scores into", [{ key: "w", label: "Assignment", type: "select", options: work.map(w => [w.id, w.title || KIND[w.kind].name]) }], "Import"); if (!f) return; cols = [[work.find(x => x.id === f.w), cs]]; }

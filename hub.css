@@ -298,3 +298,7 @@ body:not(.rail-open) .hub-side.rail.fit-3 .rail-toggle { height: 28px; margin-bo
 .game-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; } .game-row .field { width: auto; }
 .game-check { display: flex; align-items: center; gap: 7px; }
 .game-past { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+
+/* EyeCandy / EarCandy as their own apps */
+.hub.solo, .hub.solo.solo { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+.solo-mark { font-weight: 700; font-size: 18px; letter-spacing: .01em; margin-right: 14px; background: linear-gradient(180deg, #fff, #b9bec7); -webkit-background-clip: text; background-clip: text; color: transparent; }
