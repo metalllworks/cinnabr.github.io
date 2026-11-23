@@ -117,9 +117,9 @@ async function settings(f, body, save) {
     cbEl("input", { type: "checkbox", checked: !f.one_response, style: { width: "20px", height: "20px" }, onchange: e => { f.one_response = !e.target.checked; save(true); } }),
     cbEl("div", {}, cbEl("b", { text: "Allow retakes" }), cbEl("div", { class: "muted", text: "Students can answer again. In Classroom, their best score counts." }))));
   const tm = cbEl("div", { class: "seg" });
-  for (const [k, n, d] of [["off", "Off", "A normal form"], ["fullscreen", "Full screen", "Opens full screen. Leaving it is blocked on screen and counted for you."], ["lockdown", "Mercury Lockdown", "Only in Quicksilver: full screen, no other tabs, shortcuts or closing until it's handed in."]])
+  for (const [k, n, d] of [["off", "Off", "A normal form"], ["fullscreen", "Full screen", "Opens full screen. Leaving it is blocked on screen and counted for you."], ["lockdown", "Mercury Lockdown", "Full screen until it's handed in. Leaving it is counted. In Quicksilver, other tabs, shortcuts and closing are also switched off."]])
     tm.append(cbEl("button", { class: (f.test_mode || "off") === k ? "on" : "", title: d, onclick: e => { f.test_mode = k; [...tm.children].forEach(b => b.classList.remove("on")); e.currentTarget.classList.add("on"); tmd.textContent = d; save(true); } }, cbEl("span", { text: n })));
-  const tmd = cbEl("div", { class: "muted", style: { marginTop: "8px" }, text: { off: "A normal form", fullscreen: "Opens full screen. Leaving it is blocked on screen and counted for you.", lockdown: "Only in Quicksilver: full screen, no other tabs, shortcuts or closing until it's handed in." }[f.test_mode || "off"] });
+  const tmd = cbEl("div", { class: "muted", style: { marginTop: "8px" }, text: { off: "A normal form", fullscreen: "Opens full screen. Leaving it is blocked on screen and counted for you.", lockdown: "Full screen until it's handed in. Leaving it is counted. In Quicksilver, other tabs, shortcuts and closing are also switched off." }[f.test_mode || "off"] });
   body.append(cbEl("div", { class: "post" }, cbEl("b", { text: "Test mode" }), cbEl("div", { style: { marginTop: "10px" } }, tm), tmd));
   const who = cbEl("select", { class: "field" }, cbEl("option", { value: "", text: "Anyone signed in to Cinnabar with the link" }), ...cs.map(c => cbEl("option", { value: c.id, text: "Only " + c.name })));
   who.value = f.class_id || ""; who.onchange = () => { f.class_id = who.value || null; save(true); };
@@ -208,16 +208,15 @@ async function renderAnswer(id, r = {}) {
   if (mode !== "off") {
     const qs = !!window.webkit?.messageHandlers?.qsCinnabar;
     const start = cbEl("button", { class: "btn primary", style: { height: "42px", padding: "0 26px" }, text: "Start the test" });
-    const card = cbEl("div", { class: "post", style: { textAlign: "center", padding: "30px" } }, cbEl("b", { text: mode === "lockdown" ? "This test runs in Mercury Lockdown" : "This test runs in full screen", style: { fontSize: "18px" } }),
-      cbEl("p", { class: "muted", text: mode === "lockdown" ? "Quicksilver goes full screen and other tabs, shortcuts and closing are switched off until you hand it in. Leaving the window is counted for your teacher." : "Leaving full screen or switching away is blocked on screen and counted for your teacher." }), start);
-    if (mode === "lockdown" && !qs && !preview) { card.append(cbEl("p", { style: { color: "#ff8b78" }, text: "Open this test in Quicksilver on Mercury to take it." })); start.disabled = true; }
+    const card = cbEl("div", { class: "post", style: { textAlign: "center", padding: "30px" } }, cbEl("b", { text: mode === "lockdown" ? "This test runs in Lockdown" : "This test runs in full screen", style: { fontSize: "18px" } }),
+      cbEl("p", { class: "muted", text: mode === "lockdown" ? "Full screen until you hand it in. Copying, pasting, printing and other tabs are off, and leaving is counted for your teacher." : "Leaving full screen or switching away is blocked on screen and counted for your teacher." }), start);
     body.append(card);
     await new Promise(res => start.onclick = res);
     card.remove();
   }
   let left = 0, live = mode !== "off";
   const guard = cbEl("div", { class: "test-guard", hidden: true }, cbEl("div", { class: "post", style: { textAlign: "center", padding: "30px", maxWidth: "420px" } }, cbEl("b", { text: "You left the test", style: { fontSize: "20px" } }), cbEl("p", { class: "muted", text: "Your teacher can see how often this happened." }),
-    cbEl("button", { class: "btn primary", text: "Go back to the test", onclick: () => document.documentElement.requestFullscreen?.().then(() => { guard.hidden = true; }, () => cbToast("Allow full screen to keep going")) })));
+    cbEl("button", { class: "btn primary", text: "Go back to the test", onclick: () => document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen().then(() => { guard.hidden = true; }, () => cbToast("Allow full screen to keep going")) : (guard.hidden = true) })));
   const leftIt = () => {
     if (!live || !guard.hidden) return;
     left++; guard.hidden = false;
@@ -226,12 +225,20 @@ async function renderAnswer(id, r = {}) {
   const fsWatch = setInterval(() => { if (!live) return clearInterval(fsWatch); if (!document.fullscreenElement && document.documentElement.requestFullscreen) leftIt(); }, 1500);
   const onFs = () => { if (!document.fullscreenElement) leftIt(); };
   const onVis = () => { if (document.hidden) leftIt(); };
-  const stop = () => { live = false; removeEventListener("blur", leftIt); document.removeEventListener("fullscreenchange", onFs); document.removeEventListener("visibilitychange", onVis); document.fullscreenElement && document.exitFullscreen?.().catch(() => 0); try { window.webkit?.messageHandlers?.qsCinnabar?.postMessage(JSON.stringify({ lockdown: false })); } catch { } guard.remove(); };
+  // Lockdown in any browser: keyboard lock where supported, no clipboard, menu, print or closing. Quicksilver also locks tabs and shortcuts.
+  const hush = e => { if (live && mode === "lockdown") { e.preventDefault(); if (e.type !== "contextmenu") cbToast("That's off during the test"); } };
+  const keysOff = e => { if (!live || mode !== "lockdown") return; const k = e.key.toLowerCase(); if ((e.ctrlKey || e.metaKey) && "cvxpsuat".includes(k) && !(k === "a" && e.target.matches?.("input, textarea")) || e.key === "F12" || e.key === "PrintScreen") { e.preventDefault(); e.stopPropagation(); } };
+  const leave = e => { if (live) { e.preventDefault(); e.returnValue = ""; } };
+  const lockOn = () => { if (mode === "lockdown") navigator.keyboard?.lock?.().catch(() => 0); };
+  const off = () => { for (const t of ["copy", "cut", "paste", "contextmenu", "dragstart", "selectstart"]) document.removeEventListener(t, hush, true); removeEventListener("keydown", keysOff, true); removeEventListener("beforeunload", leave); navigator.keyboard?.unlock?.(); document.body.classList.remove("locked"); };
+  const stop = () => { live = false; off(); removeEventListener("blur", leftIt); document.removeEventListener("fullscreenchange", onFs); document.removeEventListener("visibilitychange", onVis); document.fullscreenElement && document.exitFullscreen?.().catch(() => 0); try { window.webkit?.messageHandlers?.qsCinnabar?.postMessage(JSON.stringify({ lockdown: false })); } catch { } guard.remove(); };
   if (live) {
     document.body.append(guard);
     if (mode === "lockdown") try { window.webkit?.messageHandlers?.qsCinnabar?.postMessage(JSON.stringify({ lockdown: true })); } catch { }
     document.documentElement.requestFullscreen?.().catch(() => 0);   // not awaited: WebKitGTK can leave it pending
     addEventListener("blur", leftIt); document.addEventListener("fullscreenchange", onFs); document.addEventListener("visibilitychange", onVis);
+    if (mode === "lockdown") { for (const t of ["copy", "cut", "paste", "contextmenu", "dragstart", "selectstart"]) document.addEventListener(t, hush, true); addEventListener("keydown", keysOff, true); document.body.classList.add("locked"); }
+    addEventListener("beforeunload", leave); lockOn(); document.addEventListener("fullscreenchange", () => document.fullscreenElement && lockOn());
   }
   const ans = {}, has = x => !(ans[x.id] == null || ans[x.id] === "" || (Array.isArray(ans[x.id]) && !ans[x.id].length));
   const dots = cbEl("div", { class: "fq-dots" }), count = cbEl("span", { class: "muted" }), bar = cbEl("div", { class: "fq-bar" }, cbEl("i", { style: { background: f.color } }));

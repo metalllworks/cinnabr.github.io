@@ -9,24 +9,21 @@ Object.assign(CB_I, {
   task: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
   book: "M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10",
   form: "M7 3h10v18H7zM10 8h4M10 12h4M10 16h2",
-  cesium: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM15.5 9.5a4 4 0 1 0 0 5",
+  hexmark: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM15.5 9.5a4 4 0 1 0 0 5",
   question: "M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V15M12 18h.01",
   up: "M12 19V6M6 12l6-6 6 6", pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7", lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
   mail: "M3 6h18v12H3zM3 7l9 6 9-6", video: "M4 7h11v10H4zM15 10l5-3v10l-5-3", chat: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5",
   note: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4", contact: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6",
   send: "M4 12l16-8-6 16-3-7z", left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6", people: CB_I.shared, grade: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3",
 });
-const HUB_APPS = [["index.html", "drive", "Drive"], ["mail.html", "mail", "Mail"], ["chat.html", "chat", "Chat"], ["meet.html", "video", "Meet"], ["classroom.html", "school", "Classroom"], ["forums.html", "forum", "Forums"], ["calendar.html", "calendar", "Calendar"], ["forms.html", "form", "Forms"], ["games.html", "game", "Games"], ["keep.html", "note", "Keep"], ["tasks.html", "task", "Tasks"], ["contacts.html", "contact", "Contacts"]];
+const HUB_APPS = [["index.html", "drive", "Drive"], ["mail.html", "mail", "Mail"], ["chat.html", "chat", "Chat"], ["meet.html", "video", "Meet"], ["classroom.html", "school", "Classroom"], ["forums.html", "forum", "Forums"], ["calendar.html", "calendar", "Calendar"], ["forms.html", "form", "Forms"], ["games.html", "game", "Games"], ["keep.html", "note", "Keep"], ["tasks.html", "task", "Tasks"], ["contacts.html", "contact", "Contacts"], ["eyecandy.html", "eye", "EyeCandy"], ["earcandy.html", "music", "EarCandy"], ["metallitor.html", "code", "Metallitor"]];
 const HUB_OFFICE = [["docs.html", "doc", "Docs"], ["sheets.html", "sheet", "Sheets"], ["slides.html", "slides", "Slides"]];
 let HUB_PEOPLE = {};
 /* a link back into Cinnabar (same scheme and host, also for quicksilver://cinnabar), or null */
 function cbSameSite(u) { try { const x = new URL(u, location.href); return x.protocol === location.protocol && x.host === location.host ? x.href : null; } catch { return null; } }
 
-/* Builds the page shell; resolves with { main, bar, title } after sign-in. */
-async function hubBoot(app) {
-  cbWave();
-  await cbRequireAuth(app);
-  document.title = app + " — Cinnabar";
+/* The sidebar every signed-in page shows. */
+async function hubSide(app) {
   const side = cbEl("aside", { class: "hub-side" }, cbEl("div", { class: "brand" }, cbLogo()));
   const kind = await hubKind(), edu = await hubEdu();
   const here = location.pathname.split("/").pop() || "index.html";
@@ -38,8 +35,26 @@ async function hubBoot(app) {
   }
   if (kind !== "work" && (edu || kind === "student" || kind === "teacher")) side.firstChild.after(await hubSchool(kind === "teacher"));
   const office = cbEl("div", { class: "hub-tiles office" });
-  for (const [href, kind, name] of HUB_OFFICE) { const a = cbEl("a", { href, title: name }); a.innerHTML = cbKindIcon(kind); a.append(cbEl("span", { text: name })); office.append(a); }
+  for (const [href, kind, name] of HUB_OFFICE) { const a = cbEl("a", { href, title: name, class: name === app ? "on" : "" }); a.innerHTML = cbKindIcon(kind); a.append(cbEl("span", { text: name })); office.append(a); }
   side.append(cbEl("div", { class: "cap", text: "Office" }), office);
+  return side;
+}
+/* Editors keep their own layout: the same sidebar sits fixed on the left, folded to icons until opened. */
+async function hubRail(app) {
+  const side = await hubSide(app); side.classList.add("rail");
+  let open = false; try { open = localStorage.getItem("cb-rail") === "open"; } catch {}
+  const t = cbEl("button", { class: "rail-toggle", title: "Show or hide the sidebar", "aria-label": "Show or hide the sidebar" });
+  const set = v => { open = v; document.body.classList.toggle("rail-open", v); t.setAttribute("aria-expanded", v); try { localStorage.setItem("cb-rail", v ? "open" : "closed"); } catch {} side.dispatchEvent(new Event("cbfit")); };
+  t.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+  t.onclick = () => set(!open); side.firstChild.prepend(t);
+  set(open); document.body.classList.add("has-rail"); document.body.prepend(side); cbFit(side);
+}
+/* Builds the page shell; resolves with { main, bar, title } after sign-in. */
+async function hubBoot(app) {
+  cbWave();
+  await cbRequireAuth(app);
+  document.title = app + " — Cinnabar";
+  const side = await hubSide(app);
   const title = cbEl("h1");
   const me = cbEl("button", { class: "avatar me", title: cbUname(CB_USER.email), text: cbName()[0], style: { background: cbColorFor(CB_USER.email) } });
   cbAccountMenu(me);
@@ -47,8 +62,8 @@ async function hubBoot(app) {
   const bar = cbEl("header", { class: "hub-bar" }, title, cbEl("div", { class: "grow" }), actions, me);
   const main = cbEl("main", { class: "hub-main" }, bar);
   const view = cbEl("div", { class: "anim" }); main.append(view);
-  document.body.append(cbEl("div", { class: "hub" }, side, main));
-  hubLive(); hubAlerts();
+  document.body.append(cbEl("div", { class: "hub" }, side, main)); cbFit(side);
+  hubLive(); hubAlerts(); setTimeout(cbTour, 900);
   return { main, view, title, actions };
 }
 /* Live games (games/play, table ce_live_sessions). When a teacher starts one in a game class,
@@ -59,9 +74,9 @@ let hubLiveCheck;
 function hubLive() {
   let chip;
   hubLiveCheck = async () => {
-    if (document.hidden || document.querySelector(".test-guard")) return;   // never pull someone out of a test
+    if (document.hidden || document.querySelector(".test-guard") || /[#&](f|post)=/.test(location.hash)) return;   // never pull someone out of a form or test
     if (!(await hubEdu()) || (await hubKind()) === "teacher") return;
-    const { data } = await sb.from("ce_live_sessions").select("id,class_id,status,created_at").in("status", ["lobby", "running"]).order("created_at", { ascending: false }).limit(5);
+    const { data } = await sb.from("ce_live_sessions").select("id,class_id,status,created_at").in("status", ["lobby", "running"]).gt("created_at", new Date(Date.now() - 3 * 3600e3).toISOString()).order("created_at", { ascending: false }).limit(5);
     chip?.remove(); chip = null;
     const l = data?.[0];
     if (!l || location.hash.includes("/play/live/" + l.id)) return;
@@ -97,21 +112,34 @@ async function hubSchool(teacher) {
     const games = here === "play.html" && c.play_class && h.startsWith("#/classes/" + c.play_class);
     if (games) a.classList.add("on");
     if (open || games) {
-      for (const [t, n] of [["stream", "Stream"], ["work", "Classwork"], ["people", "People"], ["grades", "Grades"]]) box.append(link(`classroom.html#c=${c.id}&t=${t}`, null, n, open && (r.t || "stream") === t && !!r.t, true));
-      box.append(link(c.play_class ? "play.html#/classes/" + c.play_class : "#", null, "Games", games, true));
+      for (const [t, n] of [["stream", "Stream"], ["work", "Classwork"], ["games", "Games"], ["people", "People"], ["grades", "Grades"]]) box.append(link(`classroom.html#c=${c.id}&t=${t}`, null, n, open && (r.t || "stream") === t && !!r.t, true));
     }
   }
   box.append(link("classroom.html", "plus", teacher ? "Create a class" : "Join a class", false));
   const ce = (path, icon, name) => link("play.html#" + path, icon, name, here === "play.html" && (path === "/" ? h === "#/" || h === "" : h.startsWith("#" + path)));
-  play.append(teacher ? ce("/make", "cesium", "Make") : ce("/join", "cesium", "Join"),
+  const gamesHref = classes[0] ? `classroom.html#c=${classes[0].id}&t=games` : "classroom.html";
+  play.append(link(gamesHref, "game", "Games", here === "classroom.html" && r.t === "games"),
     link("classroom.html", "school", "Classes", here === "classroom.html" && !r.c && !r.a), ce("/grades", "grade", teacher ? "Gradebook" : "Grades"),
-    teacher ? ce("/sets", "book", "Sets") : ce("/shop", "star", "Shop"),
+    teacher ? link("forms.html", "form", "Quizzes", here === "forms.html") : ce("/shop", "star", "Shop"),
     ...(teacher ? [] : [ce("/stuff", "image", "My stuff")]), ce("/chat", "forum", "Chat"));
   return box;
 }
 function hubKind() { return HUB_KIND ??= Promise.resolve(sb.from("profiles").select("kind").eq("id", CB_USER.id).maybeSingle()).then(r => r.data?.kind || null, () => null); }
 /* Is this a school (edu) account? db/schema.sql profiles.edu; false when unknown */
 let HUB_EDU;
+Object.assign(CB_I, {   // EyeCandy, EarCandy, Metallitor
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  music: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  code: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+  heart: "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z",
+  thumb: "M7 11v9H4v-9zM7 11l4-8a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 16.8 20H7",
+  flag: "M5 21V4h11l-2 4 2 4H5",
+  pause: "M8 5v14M16 5v14", next: "M5 5l10 7-10 7zM19 5v14", prev: "M19 5L9 12l10 7zM5 5v14",
+  shuffle: "M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M18 4l3 3-3 3M18 14l3 3-3 3",
+  repeat: "M4 11V8a2 2 0 0 1 2-2h13l-3-3M20 13v3a2 2 0 0 1-2 2H5l3 3",
+  volume: "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12",
+  queue: "M4 6h12M4 12h12M4 18h8M18 15v6l4-3z",
+});
 function hubEdu() {
   return HUB_EDU ??= Promise.resolve(sb.from("profiles").select("edu").eq("id", CB_USER.id).maybeSingle()).then(r => r.data?.edu === true, () => false);
 }

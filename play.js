@@ -1,4 +1,4 @@
-/* Play: class games in the Cinnabar shell. games/play/index.html is built from vendor/cesium. */
+/* Play: class games in the Cinnabar shell. games/play/index.html is a build of the games app. */
 "use strict";
 const CE_SKIN = `@font-face { font-family: "Mercury Sans"; src: url("../../fonts/mercurysans.otf") format("opentype"); font-weight: 100 900; font-display: swap; }
 aside[class*="w-[240px]"], div.sticky.top-0[class*="lg:hidden"], div.fixed.inset-0.bg-black[aria-hidden] { display: none !important; }
@@ -9,14 +9,14 @@ html, body, #root { background: transparent !important; }`;
   const UI = await hubBoot("Play");
   UI.main.classList.add("full");
   const path = /^#\/[\w/?=&.-]*$/.test(location.hash) ? location.hash : "#/";   // deep links: play.html#/classes/<id>
-  const f = cbEl("iframe", { class: "cesium-frame", src: "games/play/index.html" + path, title: "Play", allow: "fullscreen; clipboard-write; autoplay" });
+  const f = cbEl("iframe", { class: "play-frame", src: "games/play/index.html" + path, title: "Play", allow: "fullscreen; clipboard-write; autoplay" });
   UI.view.replaceWith(f);
   const name = () => { UI.title.textContent = document.querySelector(".hub-side a.on span")?.textContent || "Play"; };
   name();
-  // keep the address in step, so a reload lands on the same Cesium page
+  // keep the address in step, so a reload lands on the same game page
   f.addEventListener("load", () => {
     try {
-      // Cinnabar's sidebar replaces Cesium's own navigation
+      // the Cinnabar sidebar replaces the games app navigation
       f.contentDocument.head.append(Object.assign(f.contentDocument.createElement("style"), { textContent: CE_SKIN }));
       f.contentWindow.addEventListener("hashchange", () => { history.replaceState(null, "", "#" + f.contentWindow.location.hash.slice(1)); hubMark(); name(); });
     } catch {}

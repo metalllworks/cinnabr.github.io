@@ -156,7 +156,7 @@ function render() {
     const kind = r.data?.kind;
     if (kind === "work") { $(".apps a[href='games.html']")?.remove(); return; }
     if (r.data?.edu || kind === "student" || kind === "teacher") $("#new").after(await hubSchool(kind === "teacher"));
-  }, () => 0);
+  }, () => 0).finally(() => { cbFit(document.querySelector(".side")); setTimeout(cbTour, 900); });
   $("#shell").hidden = false;
   $("#brand").append(cbLogo());
   $("#new .plus").innerHTML = cbIcon("plus");

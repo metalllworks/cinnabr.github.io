@@ -92,6 +92,7 @@ table.flist { width: 100%; border-collapse: collapse; margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .hero, .start, .files, .starts > *, #list tbody tr, #list .grid > * { animation: none !important; } }
 .apps a[hidden] { display: none; }
 /* same single glass frame as the other pages */
+body:has(> .shell) { display: flow-root; height: 100vh; }
 .shell { margin: 10px; height: calc(100vh - 20px); border-radius: 26px; overflow: hidden; isolation: isolate;
   background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, 0) 45%), var(--glass-thick);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);

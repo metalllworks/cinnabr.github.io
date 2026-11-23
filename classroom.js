@@ -101,15 +101,69 @@ async function renderClass(c, tab) {
   v.append(ban);
   await liveBar(c, t);
   const tabs = cbEl("div", { class: "tabs" });
-  const names = [["stream", "Stream"], ["work", "Classwork"], ["people", "People"], t && ["grades", "Grades"], t && ["attendance", "Attendance"], !t && ["mine", "My grades"]].filter(Boolean);
+  const names = [["stream", "Stream"], ["work", "Classwork"], ["games", "Games"], ["people", "People"], t && ["grades", "Grades"], t && ["attendance", "Attendance"], !t && ["mine", "My grades"]].filter(Boolean);
   for (const [k, n] of names) tabs.append(cbEl("button", { class: k === tab ? "on" : "", text: n, onclick: () => go({ c: c.id, t: k }) }));
   if (!document.querySelector(".hub-school")?.offsetParent) v.append(tabs);   // the sidebar already lists these
   const body = cbEl("div", { class: "anim" }); v.append(body);
-  await ({ stream: tabStream, work: tabWork, people: tabPeople, grades: tabGrades, attendance: tabAttendance, mine: tabMine }[tab] || tabStream)(c, body);
+  await ({ stream: tabStream, work: tabWork, games: tabGames, people: tabPeople, grades: tabGrades, attendance: tabAttendance, mine: tabMine }[tab] || tabStream)(c, body);
 }
 /* Live games: Make an Activity → Live Play. Students are taken to them from anywhere in Cinnabar (hub.js hubLive). */
 async function liveBar(c, t) {
-  if (t && await hubEdu()) UI.actions.prepend(cbEl("a", { class: "btn primary", href: "play.html#/make", text: "Start a live game" }));
+  if (t && await hubEdu()) UI.actions.prepend(cbEl("button", { class: "btn primary", text: "Start a game", onclick: () => go({ c: c.id, t: "games" }) }));
+}
+/* games: a Forms quiz is the question set; the class plays it live together */
+const GAME_MODES = [["nitro", "Nitro Race", "Right answers move your car. First to the line wins."], ["head2head", "Head2Head", "Same question for everyone. The slowest drop out each round."],
+  ["vault", "Treasure Vault", "Answer to open vaults. Most gold wins."], ["stock_rush", "Stock Rush", "Answer to make trades and raid other players."],
+  ["tug_of_war", "Tug of War", "Two teams, one rope. Right answers pull."], ["tycoon", "Tycoon", "Answers earn cash for machines that earn more."], ["territory", "Territory", "Right answers take tiles from other players."]];
+async function tabGames(c, body) {
+  const t = teacher(c.id);
+  const play = c.play_class || (await sb.rpc("cr_play_sync", { p_class: c.id })).data;
+  if (!play) return body.append(cbEl("div", { class: "post muted", text: "Games aren't set up on this Cinnabar server yet." }));
+  const [{ data: live }, { data: past }] = await Promise.all([
+    sb.from("ce_live_sessions").select("id,title,mode,status,created_at").eq("class_id", play).in("status", ["lobby", "running"]).gt("created_at", new Date(Date.now() - 3 * 3600e3).toISOString()).order("created_at", { ascending: false }).limit(1),
+    sb.from("ce_live_sessions").select("id,title,mode,status,created_at,ended_at").eq("class_id", play).eq("status", "ended").order("created_at", { ascending: false }).limit(20)]);
+  const modeName = m => (GAME_MODES.find(x => x[0] === m) || [m, m])[1];
+  const l = live?.[0];
+  if (l) body.append(cbEl("div", { class: "post game-live" }, cbEl("span", { class: "live-dot" }), cbEl("div", { class: "grow" }, cbEl("b", { text: l.title }), cbEl("div", { class: "muted", text: modeName(l.mode) + (l.status === "lobby" ? " · waiting to start" : " · playing now") })),
+    t ? cbEl("a", { class: "btn primary", href: "play.html#/host/" + l.id, text: "Open the game" }) : cbEl("a", { class: "btn primary", href: "play.html#/play/live/" + l.id, text: "Join" }),
+    t ? cbEl("button", { class: "btn", text: "End", onclick: async () => { await sb.from("ce_live_sessions").update({ status: l.status === "lobby" ? "cancelled" : "ended" }).eq("id", l.id); render(); } }) : ""));
+  if (t && !l) {
+    const { data: quizzes } = await sb.from("fm_forms").select("id,title,questions,updated_at").eq("owner", CB_USER.id).eq("quiz", true).order("updated_at", { ascending: false });
+    const pick = { form: quizzes?.[0]?.id, mode: "nitro", minutes: 7, graded: false };
+    const box = cbEl("div", { class: "post game-make" }); body.append(cbEl("div", { class: "cap", text: "Start a game" }), box);
+    const draw = () => {
+      box.replaceChildren();
+      box.append(cbEl("b", { text: "Quiz" }));
+      if (!quizzes?.length) return box.append(cbEl("p", { class: "muted", text: "Games use your quizzes from Forms. Make one with \"Quiz\" turned on and an answer for each question." }), cbEl("a", { class: "btn primary", href: "forms.html", text: "Open Forms" }));
+      const qrow = cbEl("div", { class: "game-pick" });
+      for (const f of quizzes) { const n = (f.questions || []).filter(x => ["choice", "checks", "short"].includes(x.kind) && x.answer != null && x.answer !== "").length;
+        qrow.append(cbEl("button", { class: "game-opt" + (pick.form === f.id ? " on" : ""), onclick: () => { pick.form = f.id; draw(); } }, cbEl("b", { text: f.title || "Untitled quiz" }), cbEl("span", { class: "muted", text: n + " question" + (n === 1 ? "" : "s") + " for games" }))); }
+      box.append(qrow, cbEl("b", { text: "Game" }));
+      const mrow = cbEl("div", { class: "game-pick" });
+      for (const [k, n, d] of GAME_MODES) mrow.append(cbEl("button", { class: "game-opt" + (pick.mode === k ? " on" : ""), onclick: () => { pick.mode = k; draw(); } }, cbEl("b", { text: n }), cbEl("span", { class: "muted", text: d })));
+      const mins = cbEl("select", { class: "field", onchange: e => (pick.minutes = +e.target.value) }, ...[3, 5, 7, 10, 15, 20].map(m => cbEl("option", { value: m, text: m + " minutes", selected: m === pick.minutes })));
+      const graded = cbEl("input", { type: "checkbox", checked: pick.graded, onchange: e => (pick.graded = e.target.checked) });
+      const start = cbEl("button", { class: "btn primary", text: "Start the game", onclick: async () => {
+        start.disabled = true; start.textContent = "Starting…";
+        try {
+          const set = await q(sb.rpc("cr_form_to_set", { p_form: pick.form }));
+          const title = quizzes.find(f => f.id === pick.form)?.title || "Class game";
+          const sess = await q(sb.rpc("ce_create_live_session", { p_class: play, p_set: set, p_mode: pick.mode, p_title: title, p_settings: { duration_minutes: pick.minutes }, p_graded: pick.graded }));
+          location.href = "play.html#/host/" + sess.id;
+        } catch (e) { hubErr(e); start.disabled = false; start.textContent = "Start the game"; }
+      } });
+      box.append(mrow, cbEl("div", { class: "game-row" }, mins, cbEl("label", { class: "game-check" }, graded, cbEl("span", { text: "Count it as a grade" })), cbEl("span", { class: "grow" }), start));
+    };
+    draw();
+  }
+  if (!t && !l) body.append(cbEl("div", { class: "post muted", text: "No game right now. When your teacher starts one, you'll be taken to it." }));
+  if (past?.length) {
+    const mine = t ? [] : (await sb.from("ce_live_results").select("session_id,rank,correct,answered").eq("user_id", CB_USER.id).in("session_id", past.map(p => p.id))).data || [];
+    body.append(cbEl("div", { class: "cap", text: "Past games" }));
+    for (const p of past) { const r = mine.find(m => m.session_id === p.id);
+      body.append(cbEl("div", { class: "post game-past" }, cbEl("div", { class: "grow" }, cbEl("b", { text: p.title }), cbEl("div", { class: "muted", text: modeName(p.mode) + " · " + new Date(p.created_at).toLocaleDateString() })),
+        r ? cbEl("span", { class: "chip", text: `#${r.rank} · ${r.correct}/${r.answered} right` }) : t ? cbEl("a", { class: "btn", href: "play.html#/host/" + p.id, text: "Results" }) : "")); }
+  }
 }
 function classMenu(anchor, c) {
   const t = teacher(c.id);
@@ -124,7 +178,7 @@ function classMenu(anchor, c) {
     "-",
     c.owner === CB_USER.id
       ? { label: "Delete class", icon: "trash", danger: true, run: async () => { if (await cbConfirm("Delete " + c.name + "?", "Every post, submission, grade and attendance record in this class is deleted for everyone. This can't be undone.", "Delete")) { await q(sb.from("cr_classes").delete().eq("id", c.id)).catch(hubErr); await loadClasses(); go({}); } } }
-      : { label: "Leave class", icon: "logout", danger: true, run: async () => { if (await cbConfirm("Leave " + c.name + "?", "You can join again with that day's class code.", "Leave")) { await q(sb.from("cr_members").delete().eq("class_id", c.id).eq("user_id", CB_USER.id)).catch(hubErr); await loadClasses(); go({}); } } },
+      : { label: "Leave class", icon: "logout", danger: true, run: async () => { if (await cbConfirm("Leave " + c.name + "?", "You can join again with the class code.", "Leave")) { await q(sb.from("cr_members").delete().eq("class_id", c.id).eq("user_id", CB_USER.id)).catch(hubErr); await loadClasses(); go({}); } } },
   ]);
 }
 
