@@ -41,7 +41,7 @@ async function render() {
     if (r.p) return await playlist(main, r.p);
     if (r.q) { UI.title.textContent = `Results for “${r.q}”`; const term = r.q.replace(/[%_,()]/g, " ").trim(); const l = await mcQ(feed().eq("visibility", "public").or(`title.ilike.%${term}%,body.ilike.%${term}%`).order("views", { ascending: false }).limit(60)); await hubPeople(l.map(m => m.owner)); return main.append(grid(l, hubEmpty("search", "Nothing found", "Try other words."))); }
     const k = r.v || "home";
-    UI.title.textContent = { home: "EyeCandy", subs: "Subscriptions", library: "Library", mine: "Your videos" }[k] || "EyeCandy";
+    UI.title.textContent = { home: "Home", subs: "Subscriptions", library: "Library", mine: "Your videos" }[k] || "EyeCandy";
     if (k === "home") {
       const [fresh, top] = await Promise.all([mcQ(feed().eq("visibility", "public").order("created_at", { ascending: false }).limit(24)), mcQ(feed().eq("visibility", "public").order("views", { ascending: false }).limit(12))]);
       await hubPeople([...fresh, ...top].map(m => m.owner));

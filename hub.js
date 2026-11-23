@@ -65,7 +65,7 @@ async function hubBoot(app) {
   const bar = cbEl("header", { class: "hub-bar" }, title, cbEl("div", { class: "grow" }), actions, me);
   const main = cbEl("main", { class: "hub-main" }, bar);
   const view = cbEl("div", { class: "anim" }); main.append(view);
-  if (solo) { document.body.classList.add("solo"); title.before(cbEl("span", { class: "solo-mark", text: app })); document.body.append(cbEl("div", { class: "hub solo" }, main)); return { main, view, title, actions }; }
+  if (solo) { document.body.classList.add("solo"); title.before(cbEl("span", { class: "solo-mark" }, cbEl("img", { src: `assets/${app.toLowerCase()}.png`, alt: "" }), cbEl("span", { text: app }))); document.body.append(cbEl("div", { class: "hub solo" }, main)); return { main, view, title, actions }; }
   document.body.append(cbEl("div", { class: "hub" }, side, main)); cbFit(side);
   hubLive(); hubAlerts(); setTimeout(cbTour, 900);
   return { main, view, title, actions };

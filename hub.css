@@ -302,3 +302,8 @@ body:not(.rail-open) .hub-side.rail.fit-3 .rail-toggle { height: 28px; margin-bo
 /* EyeCandy / EarCandy as their own apps */
 .hub.solo, .hub.solo.solo { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
 .solo-mark { font-weight: 700; font-size: 18px; letter-spacing: .01em; margin-right: 14px; background: linear-gradient(180deg, #fff, #b9bec7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.solo-mark { display: inline-flex; align-items: center; gap: 10px; }
+.solo-mark img { width: 30px; height: 30px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.solo-mark span { background: linear-gradient(180deg, #fff, #b9bec7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.solo .hub-bar h1 { font-weight: 500; opacity: .62; font-size: 15px; }
+.solo .hub-bar h1::before { content: "/"; margin-right: 10px; opacity: .5; }
